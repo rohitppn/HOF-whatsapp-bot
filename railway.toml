@@ -1,0 +1,23 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "npm start"
+healthcheckPath = "/health"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+
+# Same volumes as before. "whatsapp-auth" keeps the WhatsApp login across deploys.
+[[deploy.volumes]]
+mountPath = "/app/auth"
+name = "whatsapp-auth"
+
+[[deploy.volumes]]
+mountPath = "/app/data"
+name = "bot-data"
+
+[[deploy.volumes]]
+mountPath = "/app/exports"
+name = "bot-exports"
