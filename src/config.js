@@ -24,11 +24,9 @@ export const OPENING_DEADLINE = { hour: 10, minute: 30 };
 
 // Hourly check-in slots — bot @mentions all stores in the main group at these times.
 export const HOURLY_SLOTS = [
-  { hour: 13, minute: 0 },
   { hour: 15, minute: 0 },
   { hour: 17, minute: 0 },
   { hour: 19, minute: 0 },
-  { hour: 21, minute: 0 },
 ];
 
 // End-of-day job — when to ask for DSR and post daily ranking.

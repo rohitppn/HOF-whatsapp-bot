@@ -236,20 +236,9 @@ async function handleMessage(m) {
 
     if (!store) return;  // logged, but no typed row without a mapped store
 
-    const result = await ingestStoreMessage({ store, text, parsed });
-    if (!result) return;
-
-    if (result.intent !== 'other') {
-      await sock.sendMessage(jid, { text: templates.ack() });
-    }
-
-    if (result.alert && MANAGER_GROUP_JID) {
-      let msg = null;
-      if (result.alert.type === 'hourly_above_50') msg = templates.hourlyAbove50(result.alert);
-      else if (result.alert.type === 'big_bill') msg = templates.bigBillAlert(result.alert);
-      else if (result.alert.type === 'late_open') msg = templates.lateOpening(result.alert);
-      if (msg) await sock.sendMessage(MANAGER_GROUP_JID, { text: msg });
-    }
+    // Silent ingest: parse + store, but do NOT send ack or any alert messages.
+    // The bot's ONLY outbound sends are the scheduled sales reminders.
+    await ingestStoreMessage({ store, text, parsed });
   }
 }
 
