@@ -28,8 +28,8 @@ import {
 import {
   getNowParts,
   getPartsFromTimestamp,
-  hourBlockFromHour,
-  isLateOpening
+  isLateOpening,
+  normalizeHourLabel
 } from '../time.js'
 
 function coerceBigBillValue(value) {
@@ -159,7 +159,7 @@ export async function handleHourly(text, msgTs, senderJid = null) {
   }
 
   const parts = getPartsFromTimestamp(msgTs)
-  const hourBlock = parsed.hour || hourBlockFromHour(Number(parts.time.split(':')[0]))
+  const hourBlock = normalizeHourLabel(parsed.hour, parts.time)
   const savedToSheets = await sheetHourly([
     parts.date,
     parts.time,

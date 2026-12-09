@@ -21,6 +21,8 @@ import {
   parseManagerCommand
 } from './handlers/operations.js'
 import { normalizeHourLabel, randomGapMs, sleep } from './time.js'
+import { handleStoreClosureCommand } from './logic/storeClosures.js'
+import { REMINDERS_ONLY } from './runtime.js'
 import { appendSheetRow, sheetHourly, sheetOpening, updateSheetRange } from '../services/sheets.js'
 
 export function registerMessageHandler({
@@ -72,6 +74,8 @@ export function registerMessageHandler({
           continue
         }
 
+        if (REMINDERS_ONLY) continue
+
         if (!jid || !isAllowedGroup(jid)) continue
         if (msg.key.fromMe) continue
 
@@ -103,6 +107,14 @@ export function registerMessageHandler({
           (botMentioned || looksLikeManagerAssistantChat(text) || looksLikeManagerCommand(text))
         ) {
           continue
+        }
+
+        if (isManagerGroup) {
+          const closureReply = handleStoreClosureCommand({ text, state })
+          if (closureReply) {
+            await sendAndRemember(jid, closureReply)
+            continue
+          }
         }
 
         if (isManagerGroup && (botMentioned || looksLikeManagerCommand(text))) {

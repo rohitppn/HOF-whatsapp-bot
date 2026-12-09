@@ -2,12 +2,13 @@ import cron from 'node-cron'
 import { getSheetRows } from '../services/sheets.js'
 import { syncBigBillSheetFromRawMessages } from './handlers/operations.js'
 import { buildDailyBigBillLeaderboardMessage } from './leaderboard.js'
-import { TIMEZONE } from './runtime.js'
+import { REMINDERS_ONLY, TIMEZONE } from './runtime.js'
 import { isBotPaused } from './state.js'
 import {
   ALLOWED_GROUPS,
   buildStoreReminderPayload,
   canonicalStoreName,
+  getActiveStores,
   getStoresFromEnv
 } from './storeConfig.js'
 import {
@@ -24,7 +25,9 @@ function buildHourlyReportedStoreSet(rows, now, stores, expectedHourBlock) {
   for (const row of rows.slice(1)) {
     if (row[0] !== now.date) continue
 
-    const rowHourBlock = normalizeHourLabel(row[3], now.time)
+    // Use the time the report was logged (column B) to read the hour label,
+    // so old rows like "2-3pm" or "3 PM" still match "2-3 PM".
+    const rowHourBlock = normalizeHourLabel(row[3], row[1] || now.time)
     if (rowHourBlock !== expectedHourBlock) continue
 
     const rawStore = (row[2] || '').toString().trim()
@@ -37,29 +40,28 @@ function buildHourlyReportedStoreSet(rows, now, stores, expectedHourBlock) {
   return reported
 }
 
+// Reminders run on the hour and ask for the slot that just ended
+// (3 PM asks for "2-3 PM").
+const HOURLY_REMINDER_CRON = '0 15,17,19 * * *'
+
 export function registerScheduledJobs({ state, sendAndRemember }) {
   cron.schedule(
-    '0 15,17,19 * * *',
+    HOURLY_REMINDER_CRON,
     async () => {
       if (isBotPaused(state)) return
 
-      const stores = getStoresFromEnv()
+      const allStores = getStoresFromEnv()
+      const stores = getActiveStores(state)
       if (stores.length === 0) return
 
       const now = getNowParts()
-      const reminderHours = {
-        15: '2-3 PM',
-        17: '4-5 PM',
-        19: '6-7 PM'
-      }
-      const hourBlock =
-        reminderHours[Number(now.time.split(':')[0])] ||
-        hourBlockFromHour(Number(now.time.split(':')[0]))
+      const currentHour = Number(now.time.split(':')[0])
+      const hourBlock = hourBlockFromHour((currentHour + 23) % 24)
       const rows = await getSheetRows(process.env.HOURLY_SHEET_NAME || 'Sheet1')
-      const reported = buildHourlyReportedStoreSet(rows, now, stores, hourBlock)
+      const reported = buildHourlyReportedStoreSet(rows, now, allStores, hourBlock)
 
       const missing = stores.filter(
-        s => !reported.has((canonicalStoreName(s, stores) || s).toLowerCase())
+        s => !reported.has((canonicalStoreName(s, allStores) || s).toLowerCase())
       )
       if (missing.length === 0) return
 
@@ -75,12 +77,14 @@ export function registerScheduledJobs({ state, sendAndRemember }) {
     { timezone: TIMEZONE }
   )
 
+  if (REMINDERS_ONLY) return
+
   cron.schedule(
     '30 21 * * *',
     async () => {
       if (isBotPaused(state)) return
 
-      await syncBigBillSheetFromRawMessages({ maxRows: 500 })
+      await syncBigBillSheetFromRawMessages({ maxRows: 50 })
 
       const now = getNowParts()
       const leaderboardMessage = await buildDailyBigBillLeaderboardMessage(now.date)

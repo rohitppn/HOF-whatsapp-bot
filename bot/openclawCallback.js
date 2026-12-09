@@ -1,6 +1,6 @@
 import { appendSheetRow, updateSheetRange } from '../services/sheets.js'
 import { isOpenClawEnabled } from '../services/openclaw.js'
-import { isAuthorizedCallback, log, OPENCLAW_MANAGER_ONLY } from './runtime.js'
+import { isAuthorizedCallback, log, OPENCLAW_MANAGER_ONLY, REMINDERS_ONLY } from './runtime.js'
 import {
   ALLOWED_GROUPS,
   MANAGERS_GROUP_ID,
@@ -120,6 +120,9 @@ export function registerOpenClawCallback(app, { sendAndRemember }) {
 
   app.post('/openclaw/callback', async (req, res) => {
     try {
+      if (REMINDERS_ONLY) {
+        return res.status(403).json({ ok: false, error: 'disabled in reminders-only mode' })
+      }
       if (!isAuthorizedCallback(req)) {
         log.warn({ headers: req.headers }, 'openclaw callback unauthorized')
         return res.status(401).json({ ok: false, error: 'unauthorized' })

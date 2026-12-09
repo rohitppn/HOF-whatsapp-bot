@@ -67,20 +67,20 @@ function buildBigBillLeaderboard(rows, stores) {
 }
 
 function buildLeaderboardMessage(dateText, leaders) {
-  const medals = ['🥇', '🥈', '🥉']
-  const topThree = leaders.slice(0, 3)
-  if (!topThree.length) return null
+  if (!leaders.length) return null
 
-  const lines = topThree.map(
-    (entry, index) =>
-      `${medals[index] || '🏅'} ${entry.performer} | ${entry.store} – ${buildLeaderboardValueText(entry.values)}`
-  )
+  const medals = ['🥇', '🥈', '🥉']
+
+  const lines = leaders.map((entry, index) => {
+    const marker = medals[index] || `${index + 1}.`
+    return `${marker} ${entry.performer} | ${entry.store} – ${buildLeaderboardValueText(entry.values)}`
+  })
 
   return (
     `🏆 Today’s Leaderboard – Daily Big Bill Performance\n\n` +
     `📅 ${formatLeaderboardDate(dateText)}\n\n` +
     `${lines.join('\n\n')}\n\n\n` +
-    `🏆${topThree[0].performer} declared as top performer for today!`
+    `🏆${leaders[0].performer} declared as top performer for today!`
   )
 }
 

@@ -31,6 +31,11 @@ export const OPENCLAW_MANAGER_ONLY =
   process.env.OPENCLAW_MANAGER_ONLY !== '0'
 export const port = process.env.PORT || 3000
 
+// REMINDERS_ONLY=1: the bot only sends the 3/5/7 PM hourly reminders.
+// It ignores every WhatsApp message (except the owner's STOP pause),
+// records nothing, skips the 9:30 PM leaderboard and refuses OpenClaw callbacks.
+export const REMINDERS_ONLY = process.env.REMINDERS_ONLY === '1'
+
 export const app = express()
 app.use(express.json({ limit: '2mb' }))
 

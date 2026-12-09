@@ -57,27 +57,80 @@ export function randomGapMs() {
   return Math.floor(Math.random() * (max - min + 1)) + min
 }
 
+// Reports that arrive (or are stamped) within this many minutes after the
+// hour count for the slot that just ended, e.g. 3:05 PM -> "2-3 PM".
+export const LATE_REPORT_GRACE_MINUTES = 20
+
+function wrapHour(h) {
+  return ((h % 24) + 24) % 24
+}
+
+function parseClock(timeStr) {
+  const m = String(timeStr || '').match(/(\d{1,2}):(\d{2})/)
+  if (!m) return null
+  return { hour: Number(m[1]), minutes: Number(m[2]) }
+}
+
+function to24(hour12, suffix) {
+  const base = hour12 % 12
+  return /pm/i.test(suffix) ? base + 12 : base
+}
+
+// Hour written without AM/PM: pick the AM or PM reading closest to when the
+// report was sent.
+function guess24(hour, refHour) {
+  if (hour > 12) return hour
+  const am = hour % 12
+  const pm = am + 12
+  if (refHour == null || !Number.isFinite(refHour)) return hour < 8 ? pm : am
+  return Math.abs(am - refHour) <= Math.abs(pm - refHour) ? am : pm
+}
+
+function slotForClock(hour24, minutes) {
+  const start = minutes < LATE_REPORT_GRACE_MINUTES ? hour24 - 1 : hour24
+  return hourBlockFromHour(wrapHour(start))
+}
+
+// Turns whatever a store typed as the hour ("2-3pm", "2 - 3 PM", "2 to 3",
+// "3 PM", "15:00", or nothing) into one canonical label like "2-3 PM".
 export function normalizeHourLabel(raw, fallbackTime) {
   const value = String(raw || '').trim()
-  if (!value) return hourBlockFromHour(Number(fallbackTime.split(':')[0]))
-  if (/\d+\s*-\s*\d+\s*(AM|PM)/i.test(value)) {
-    return value.replace(/\s+/g, ' ').trim()
+  const ref = parseClock(fallbackTime)
+  const refHour = ref ? ref.hour : null
+
+  if (!value) {
+    if (!ref) return ''
+    return slotForClock(ref.hour, ref.minutes)
   }
 
-  const timeMatch = value.match(/(\d{1,2})[:.](\d{2})/)
-  if (!timeMatch) return value
+  const range = value.match(
+    /(\d{1,2})(?:[:.]\d{2})?\s*(am|pm)?\s*(?:-|–|—|to)\s*(\d{1,2})(?:[:.]\d{2})?\s*(am|pm)?/i
+  )
+  if (range) {
+    const startHour = Number(range[1])
+    const startSuffix = range[2]
+    const endHour = Number(range[3])
+    const endSuffix = range[4]
 
-  const hour = Number(timeMatch[1])
-  const minutes = Number(timeMatch[2])
-  let hour24 = hour
-
-  if (/PM/i.test(value) && hour < 12) hour24 += 12
-  if (/AM/i.test(value) && hour === 12) hour24 = 0
-
-  if (!/AM|PM/i.test(value) && fallbackTime) {
-    const currentHour = Number(fallbackTime.split(':')[0])
-    if (currentHour >= 12 && hour < 12) hour24 = hour + 12
+    let start24
+    if (endSuffix) {
+      start24 = (endHour > 12 ? endHour : to24(endHour, endSuffix)) - 1
+    } else if (startSuffix) {
+      start24 = startHour > 12 ? startHour : to24(startHour, startSuffix)
+    } else {
+      start24 = guess24(endHour, refHour) - 1
+    }
+    return hourBlockFromHour(wrapHour(start24))
   }
 
-  return hourBlockFromHour(minutes >= 0 ? hour24 : hour24)
+  const single = value.match(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?/i)
+  if (!single) return value
+
+  const hour = Number(single[1])
+  const minutes = single[2] != null ? Number(single[2]) : 0
+  const suffix = single[3]
+  if (hour > 23 || minutes > 59) return value
+
+  const hour24 = suffix && hour <= 12 ? to24(hour, suffix) : guess24(hour, refHour)
+  return slotForClock(hour24, minutes)
 }

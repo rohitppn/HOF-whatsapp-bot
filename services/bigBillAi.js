@@ -13,6 +13,8 @@ const BIG_BILL_AI_MODEL =
   'claude-haiku-4-5-20251001'
 
 let runtimeDisabledReason = ''
+let consecutiveFailures = 0
+const FAILURE_THRESHOLD = 5
 
 function getApiKey() {
   return (
@@ -24,6 +26,11 @@ function getApiKey() {
 
 function isEnabled() {
   return process.env.BIG_BILL_AI_ENABLED !== '0' && !runtimeDisabledReason
+}
+
+function tripBreaker(reason, extra = {}) {
+  runtimeDisabledReason = reason
+  log.warn({ reason, ...extra }, 'big bill cheap model disabled (circuit breaker)')
 }
 
 function jsonBlock(content) {
@@ -87,20 +94,42 @@ export async function extractBigBillWithCheapModel({
 
   if (!res.ok) {
     const body = await res.text().catch(() => '')
+    consecutiveFailures += 1
+
     if (res.status === 404) {
-      runtimeDisabledReason = 'model_or_endpoint_not_found'
-      log.warn(
-        { status: res.status, model: BIG_BILL_AI_MODEL, bodyPreview: body.slice(0, 300) },
-        'big bill cheap model disabled after 404 response'
-      )
+      tripBreaker('model_or_endpoint_not_found', {
+        status: res.status,
+        model: BIG_BILL_AI_MODEL,
+        bodyPreview: body.slice(0, 300)
+      })
       return null
     }
+
+    if (res.status === 401 || res.status === 403) {
+      tripBreaker('auth_failed', {
+        status: res.status,
+        bodyPreview: body.slice(0, 300)
+      })
+      return null
+    }
+
+    if (consecutiveFailures >= FAILURE_THRESHOLD) {
+      tripBreaker('too_many_consecutive_failures', {
+        status: res.status,
+        consecutiveFailures,
+        bodyPreview: body.slice(0, 300)
+      })
+      return null
+    }
+
     log.warn(
-      { status: res.status, bodyPreview: body.slice(0, 300) },
+      { status: res.status, consecutiveFailures, bodyPreview: body.slice(0, 300) },
       'big bill cheap model extraction failed'
     )
     return null
   }
+
+  consecutiveFailures = 0
 
   const data = await res.json()
   const raw = (data?.content || [])

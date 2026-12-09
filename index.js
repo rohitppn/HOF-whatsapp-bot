@@ -11,6 +11,7 @@ import {
   log,
   OPENCLAW_MANAGER_ONLY,
   port,
+  REMINDERS_ONLY,
   TIMEZONE
 } from './bot/runtime.js'
 import { createBotState } from './bot/state.js'
@@ -29,7 +30,8 @@ log.info(
     MANAGERS_GROUP_ID,
     STORES_COUNT: getStoresFromEnv().length,
     OPENCLAW_ENABLED: isOpenClawEnabled(),
-    OPENCLAW_MANAGER_ONLY
+    OPENCLAW_MANAGER_ONLY,
+    REMINDERS_ONLY
   },
   'boot config'
 )

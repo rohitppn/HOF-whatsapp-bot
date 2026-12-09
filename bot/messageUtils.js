@@ -47,10 +47,18 @@ export function buildHelpMessage() {
     `- @bot /help : show commands and features\n` +
     `- @bot send this to stores ... : send message to store groups\n` +
     `- @bot update sheet ... : update Sheet1 / Sheet2 / Sheet3\n\n` +
+    `Store closures (no hourly reminders while closed):\n` +
+    `- close <store> : closed for the rest of today\n` +
+    `- close <store>, <store> : close several stores\n` +
+    `- close <store> for 3 days : today plus the next 2 days\n` +
+    `- close all : every store, rest of today\n` +
+    `- reopen <store> / reopen all\n` +
+    `- closed stores : list closed stores\n\n` +
     `Features:\n` +
     `- Records hourly sales reports\n` +
     `- Records opening timings when shared manually\n` +
     `- Records big bills in Sheet3\n` +
+    `- Reminds stores missing hourly reports at 3, 5 and 7 PM\n` +
     `- Sends 9:30 PM daily big bill leaderboard\n` +
     `- Uses built-in local logic to understand flexible report wording\n\n` +
     `Owner self-chat command:\n` +
