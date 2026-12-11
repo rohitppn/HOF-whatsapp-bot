@@ -17,6 +17,16 @@ import {
 import { createBotState } from './bot/state.js'
 import { startSock } from './bot/socket.js'
 
+// Baileys can throw from its own background work (e.g. a decrypt-retry
+// request answered with "bad-request"). Nothing in our code awaits that
+// promise, so Node would kill the whole bot. Log it and keep running.
+process.on('unhandledRejection', (err) => {
+  log.error(
+    { err: err?.message || String(err), code: err?.data, stack: err?.stack?.split('\n').slice(0, 4).join(' | ') },
+    'unhandled error from whatsapp library (ignored, bot keeps running)'
+  )
+})
+
 const state = createBotState()
 
 registerCoreRoutes(app, state)
